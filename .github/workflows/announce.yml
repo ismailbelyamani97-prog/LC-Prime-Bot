@@ -1,0 +1,39 @@
+name: Announce to Discord
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "Announcement text"
+        required: true
+      as_embed:
+        description: "Send as embed? (true/false)"
+        required: false
+        default: "true"
+      title:
+        description: "Embed title (used if as_embed=true)"
+        required: false
+        default: "Announcement"
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post message
+        env:
+          TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          CHANNEL: ${{ secrets.DISCORD_CHANNEL_ID }}
+          MSG: ${{ github.event.inputs.message }}
+          EMBED: ${{ github.event.inputs.as_embed }}
+          TITLE: ${{ github.event.inputs.title }}
+        run: |
+          if [ "$EMBED" = "true" ]; then
+            JSON=$(jq -n --arg t "$TITLE" --arg d "$MSG" \
+              '{embeds:[{title:$t,description:$d}]}' )
+          else
+            JSON=$(jq -n --arg c "$MSG" '{content:$c}')
+          fi
+          curl -sS -X POST "https://discord.com/api/v10/channels/$CHANNEL/messages" \
+            -H "Authorization: Bot $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$JSON"
